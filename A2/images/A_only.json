@@ -1,0 +1,27 @@
+{
+  "case": "A_only",
+  "parameters": {
+    "start_point": [
+      0.0,
+      0.0
+    ],
+    "angle": 90.0,
+    "length": 40.0,
+    "max_depth": 5,
+    "seed": 26,
+    "influence_a_on": true,
+    "influence_b_on": false,
+    "branch_angle": 25.0,
+    "length_scale": 0.7,
+    "min_length": 2.0,
+    "angle_jitter": 5.0,
+    "attract_strength": 0.4,
+    "attract_radius": 150.0
+  },
+  "scene_wkt": {
+    "attractor": "POINT (50 90)",
+    "obstacle": "POLYGON ((40 55, 40 68, 10 68, 10 55, 40 55))"
+  },
+  "segments": 63,
+  "status": "attractor (A) on: True. obstacle (B) on: False."
+}
