@@ -1,19 +1,8 @@
-"""Assignment 1: Parametric RGB Composition and 3D Surfaces.
-
-This ramp demonstrates the field/image/surface workflow, not a finished design.
-Replace it with your own interacting continuous fields and RGB channel rules.
-A mathematical function can be written as sequential array calculations;
-defining Python functions becomes a focus later in the course.
-"""
-
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
-# 1. Representation: rows correspond to y; columns correspond to x.
-# One size for both axes keeps the image square; equal coordinate spans keep
-# the preview, saved pixels, and surface consistent in their x/y proportions.
-# Change canvas_size for resolution studies while keeping domain_size fixed.
+#Creeting grid by defining canvas, domain and meshgrid
 canvas_size = 96
 domain_size = 1.0
 x_coords = np.linspace(0, domain_size, canvas_size)
@@ -21,31 +10,49 @@ y_coords = np.linspace(0, domain_size, canvas_size)
 x, y = np.meshgrid(x_coords, y_coords)
 
 # 2. Seeded parameters can vary a continuous rule reproducibly.
-seed = 42
-rng = np.random.default_rng(seed)
-# phase = rng.uniform(0, 2 * np.pi)
-# TODO: Use a seeded parameter in your own spatial rule and record its value.
+seed = 42 #This ensures that i get the same numbers each time the code is run.
+rng = np.random.default_rng(seed)#Random number locked to the definded seed.
 
-# 3. A simple continuous ramp, sampled at the x/y coordinates above.
-# Predict its values at (0, 0), the domain center, and the opposite corner.
-field = 0.5 * (x / domain_size + y / domain_size)
-# TODO: Replace this ramp with at least two interacting continuous components.
-# Possible components to inspect separately before composing:
-# wave = 0.5 + 0.5 * np.sin(2 * np.pi * 3 * x)
-# distance = np.sqrt((x - domain_size / 2)**2 + (y - domain_size / 2)**2)
-# Both coordinates should influence your composition. A single wave or sliced
-# bands alone are not the target. Required RGB and height mappings must remain
-# continuous across the domain. Save any discrete glitch experiments separately.
+ring_frequency=rng.integers(3, 9) #How tight is the rings. 
+arms = rng.integers(3, 9) #How many spiral arms.
+print("Seed:", seed, "Ring frequency:", ring_frequency, "Arms:", arms)#Getting values printed. 
 
-# 4. Square RGB has shape (canvas_size, canvas_size, 3).
-# Each channel needs a deliberate, continuous spatial rule.
-red = field.copy()
-green = field.copy()
-blue = field.copy()
-# TODO: Develop different continuous channel rules, for example by evaluating
-# related fields at shifted coordinates or with different phases.
+
+
+# 3.  Im trying to create a spiral that interacts with a striped wave.
+#Creating spiral
+cx, cy = 0.5, 0.5 #Center of the spiral in the middle of the canvas.
+distance = np.sqrt((x - cx)**2 + (y - cy)**2) #Distance from the center of the spiral.
+angle = np.arctan2(y - cy, x - cx) #Angle from the center of the spiral.
+spiral = 0.5 + 0.5 * np.cos(2 * np.pi * ring_frequency * distance + arms * angle)# the first part(2*pi*ring_req*distance) creates the rings, the second part (arms*angle) creates the arms of the spiral. The np.cos makes the colour repetition.The cosine swings between -1 (dark) and 1 (bright). 
+
+
+
+#Stripes
+stripe_freq = 5 #number of stripes 
+sharpness = 6    # low number is soft stripes, high number is sharp stripes
+stripes = 0.5 + 0.5 * np.tanh(sharpness * np.sin(2 * np.pi * stripe_freq * x))  # Values from 0 to 1.
+
+# Interaction: the stripes switch the spiral on and off.
+field = spiral * stripes
+
+
+
+# 4. Each color channel gets its own version of the spiral.
+# A shift of 2*pi/3 spreads the three colors around the spiral.
+red_spiral   = 0.5 + 0.5 * np.cos(2 * np.pi * ring_frequency * distance + arms * angle)
+green_spiral = 0.5 + 0.5 * np.cos(2 * np.pi * ring_frequency * distance + arms * angle + 2 * np.pi / 3)
+blue_spiral  = 0.5 + 0.5 * np.cos(2 * np.pi * ring_frequency * distance + arms * angle + 4 * np.pi / 3)
+
+# The stripes cut through all three channels, so the dark stripes stay dark.
+# They turn black since stripes are zero, and anythyng times zero is zero. 
+red   = red_spiral * stripes
+green = green_spiral * stripes
+blue  = blue_spiral * stripes
+
 canvas_rgb = np.stack((red, green, blue), axis=-1)
-# Check the representation before display. Choose any remapping deliberately.
+
+# Checking the representation before display. 
 if canvas_rgb.shape != (canvas_size, canvas_size, 3):
     raise ValueError("Square RGB must have shape (canvas_size, canvas_size, 3)")
 if not np.isfinite(canvas_rgb).all():
@@ -59,16 +66,19 @@ if rgb_min < 0.0 or rgb_max > 1.0:
         "explicit remapping, or document deliberate clipping before this check."
     )
 
-# 5. Derive height continuously from this same composition.
-# This starting mapping uses red intensity. Update both the mapping and label
-# if you choose a different channel, an average, or the tutorial's rgb2gray.
+
+# 5. Height comes from the red channel, which is the spiral multiplied by the stripes.
 height_field = canvas_rgb[:, :, 0]
-height_label = "Red channel intensity"
-# None fits the height data. For comparisons, use one fixed (min, max) tuple
-# that contains the heights of every variant, for example (0, 1).
-height_limits = None
-# An average can cancel variation: R=F, G=1-F, B=0.5 has mean 0.5 everywhere.
-# TODO: Explain which features your height mapping preserves or loses.
+height_label = "Red channel (spiral x stripes)"
+
+# Fixed limits so both of my picture variants are shown on the same height scale.
+height_limits = (0, 1)
+
+# Preserves: the red spiral arms become ridges, and the dark stripes become flat valleys.
+# Loses: where green or blue is strongest, red is low, so those arms show up as low areas.
+
+
+# Im keeping the checks
 if height_field.shape != x.shape:
     raise ValueError("Height must have the same shape as the coordinate arrays")
 if not np.isfinite(height_field).all():
@@ -93,14 +103,11 @@ print("Seed:", seed)
 image_fig, image_ax = plt.subplots(figsize=(5, 5))
 image_ax.imshow(canvas_rgb, origin="lower",
                 extent=(0, domain_size, 0, domain_size), aspect="equal")
-image_ax.set_title("Starter ramp: develop your own field and RGB rules")
+image_ax.set_title("Colored spiral with stripes")
 image_ax.axis("off")
 image_fig.tight_layout()
 
-# 7. Start with the full grid. A larger step can alias fine patterns into false
-# broad ripples. Compare with the full grid before accepting a reduced view;
-# also re-evaluate on a finer grid to check the field's original sampling.
-# If reducing the view, select coordinates, heights, and colors identically.
+# 7. 
 sample_step = 1
 plot_x = x[::sample_step, ::sample_step]
 plot_y = y[::sample_step, ::sample_step]
@@ -119,14 +126,17 @@ surface_ax.set(xlabel="x coordinate", ylabel="y coordinate",
 surface_ax.set_box_aspect((domain_size, domain_size, 0.4), zoom=0.85)
 surface_fig.subplots_adjust(left=0.02, right=0.86, bottom=0.10, top=0.98)
 
-# 8. Save both views beside this script. Replace the ramp with your own design
-# before selecting outputs for submission. Later runs replace these two files.
-# imsave saves RGB pixels; savefig saves the surface with its axes.
+# 8. Save both views beside this script. 
 output_dir = Path(__file__).resolve().parent / "images"
 output_dir.mkdir(exist_ok=True)
 plt.imsave(output_dir / "my_pattern.png", canvas_rgb, origin="lower")
+
+#
+plt.imsave(output_dir / f"study_sharpness_{sharpness}.png", canvas_rgb, origin="lower")
+
 surface_fig.savefig(output_dir / "my_surface.png", dpi=180)
 # Open both saved files and check that orientation and colors correspond.
 plt.show()
-plt.close(image_fig)
-plt.close(surface_fig)
+# plt.close(image_fig)
+# plt.close(surface_fig)
+#done
